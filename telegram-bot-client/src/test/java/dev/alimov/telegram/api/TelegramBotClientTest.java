@@ -946,6 +946,203 @@ class TelegramBotClientTest {
                     .verify();
     }
 
+    // ========== Send Rich Message Tests ==========
+
+    @Test
+    void sendRichMessage_withMarkdownContent() {
+        String responseBody = """
+                {
+                  "ok": true,
+                  "result": {
+                    "message_id": 80,
+                    "date": 1700000000,
+                    "chat": {"id": 123, "type": "private"}
+                  }
+                }
+                """;
+
+        mockServer.when(
+                HttpRequest.request()
+                           .withMethod("POST")
+                           .withPath("/bot" + TOKEN + "/sendRichMessage")
+        ).respond(
+                HttpResponse.response()
+                            .withStatusCode(200)
+                            .withContentType(MediaType.APPLICATION_JSON)
+                            .withBody(responseBody)
+        );
+
+        StepVerifier.create(client.sendRichMessage(CHAT_ID, InputRichMessage.markdown("# Title\n\nSome **bold** text"),
+                                                   null, null, null, null, null, null, null, null, null))
+                    .assertNext(response -> {
+                        assertTrue(response.isOk());
+                        assertNotNull(response.getResult());
+                        assertEquals(80L, response.getResult().messageId());
+                    })
+                    .verifyComplete();
+
+        mockServer.verify(
+                HttpRequest.request()
+                           .withPath("/bot" + TOKEN + "/sendRichMessage")
+                           .withBody(org.mockserver.model.StringBody.subString("rich_message=%7B%22markdown%22"))
+        );
+    }
+
+    @Test
+    void sendRichMessage_withHtmlContentAndReplyMarkup() {
+        String responseBody = """
+                {
+                  "ok": true,
+                  "result": {
+                    "message_id": 81,
+                    "date": 1700000000,
+                    "chat": {"id": 123, "type": "private"}
+                  }
+                }
+                """;
+
+        mockServer.when(
+                HttpRequest.request()
+                           .withMethod("POST")
+                           .withPath("/bot" + TOKEN + "/sendRichMessage")
+        ).respond(
+                HttpResponse.response()
+                            .withStatusCode(200)
+                            .withContentType(MediaType.APPLICATION_JSON)
+                            .withBody(responseBody)
+        );
+
+        InlineKeyboardMarkup markup = InlineKeyboardMarkup.builder()
+                                                          .inlineKeyboard(List.of(
+                                                                  List.of(InlineKeyboardButton.builder().text("OK").callbackData("ok").build())
+                                                          ))
+                                                          .build();
+
+        StepVerifier.create(client.sendRichMessage(CHAT_ID, InputRichMessage.html("<h1>Title</h1><p>Some <b>bold</b> text</p>"),
+                                                   null, null, null, null, null, null, null, null, markup))
+                    .assertNext(response -> {
+                        assertTrue(response.isOk());
+                        assertEquals(81L, response.getResult().messageId());
+                    })
+                    .verifyComplete();
+
+        mockServer.verify(
+                HttpRequest.request()
+                           .withPath("/bot" + TOKEN + "/sendRichMessage")
+                           .withBody(org.mockserver.model.StringBody.subString("rich_message=%7B%22html%22"))
+        );
+    }
+
+    @Test
+    void sendRichMessage_httpError() {
+        mockServer.when(
+                HttpRequest.request()
+                           .withMethod("POST")
+                           .withPath("/bot" + TOKEN + "/sendRichMessage")
+        ).respond(
+                HttpResponse.response()
+                            .withStatusCode(400)
+                            .withContentType(MediaType.APPLICATION_JSON)
+                            .withBody("{\"ok\":false,\"error_code\":400,\"description\":\"Bad Request: chat not found\"}")
+        );
+
+        StepVerifier.create(client.sendRichMessage(999L, InputRichMessage.markdown("test"),
+                                                   null, null, null, null, null, null, null, null, null))
+                    .expectError()
+                    .verify();
+    }
+
+    // ========== Send Rich Message Draft Tests ==========
+
+    @Test
+    void sendRichMessageDraft_basicDraft() {
+        String responseBody = """
+                {
+                  "ok": true,
+                  "result": true
+                }
+                """;
+
+        mockServer.when(
+                HttpRequest.request()
+                           .withMethod("POST")
+                           .withPath("/bot" + TOKEN + "/sendRichMessageDraft")
+        ).respond(
+                HttpResponse.response()
+                            .withStatusCode(200)
+                            .withContentType(MediaType.APPLICATION_JSON)
+                            .withBody(responseBody)
+        );
+
+        StepVerifier.create(client.sendRichMessageDraft(CHAT_ID, null, 1,
+                                                        InputRichMessage.markdown("Streaming partial **rich** text...")))
+                    .assertNext(response -> {
+                        assertTrue(response.isOk());
+                        assertTrue(response.getResult());
+                    })
+                    .verifyComplete();
+
+        mockServer.verify(
+                HttpRequest.request()
+                           .withPath("/bot" + TOKEN + "/sendRichMessageDraft")
+                           .withBody(org.mockserver.model.StringBody.subString("rich_message=%7B%22markdown%22"))
+        );
+    }
+
+    @Test
+    void sendRichMessageDraft_passesDraftIdAndThreadId() {
+        String responseBody = """
+                {
+                  "ok": true,
+                  "result": true
+                }
+                """;
+
+        mockServer.when(
+                HttpRequest.request()
+                           .withMethod("POST")
+                           .withPath("/bot" + TOKEN + "/sendRichMessageDraft")
+        ).respond(
+                HttpResponse.response()
+                            .withStatusCode(200)
+                            .withContentType(MediaType.APPLICATION_JSON)
+                            .withBody(responseBody)
+        );
+
+        StepVerifier.create(client.sendRichMessageDraft(CHAT_ID, 42, 7, InputRichMessage.html("<p>draft</p>")))
+                    .assertNext(response -> assertTrue(response.isOk()))
+                    .verifyComplete();
+
+        mockServer.verify(
+                HttpRequest.request()
+                           .withPath("/bot" + TOKEN + "/sendRichMessageDraft")
+                           .withBody(org.mockserver.model.StringBody.subString("draft_id=7"))
+        );
+        mockServer.verify(
+                HttpRequest.request()
+                           .withPath("/bot" + TOKEN + "/sendRichMessageDraft")
+                           .withBody(org.mockserver.model.StringBody.subString("message_thread_id=42"))
+        );
+    }
+
+    @Test
+    void sendRichMessageDraft_httpError() {
+        mockServer.when(
+                HttpRequest.request()
+                           .withMethod("POST")
+                           .withPath("/bot" + TOKEN + "/sendRichMessageDraft")
+        ).respond(
+                HttpResponse.response()
+                            .withStatusCode(400)
+                            .withContentType(MediaType.APPLICATION_JSON)
+                            .withBody("{\"ok\":false,\"error_code\":400,\"description\":\"Bad Request: chat not found\"}")
+        );
+
+        StepVerifier.create(client.sendRichMessageDraft(999L, null, 1, InputRichMessage.markdown("test")))
+                    .expectError()
+                    .verify();
+    }
+
     @Test
     void sendMessage_withParseModeAndKeyboard() {
         String responseBody = """

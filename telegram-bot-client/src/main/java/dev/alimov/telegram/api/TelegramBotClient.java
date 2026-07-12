@@ -919,6 +919,94 @@ public class TelegramBotClient {
     }
 
     /**
+     * Use this method to send rich messages. If the message contains a block with a media element,
+     * then the bot must have the right to send the media to the chat. On success, the sent Message is returned.
+     *
+     * @see <a href="https://core.telegram.org/bots/api#sendrichmessage">Telegram Bot API - sendRichMessage</a>
+     */
+    public Mono<Response<Message>> sendRichMessage(
+            long chatId,
+            InputRichMessage richMessage,
+            @Nullable String businessConnectionId,
+            @Nullable Integer messageThreadId,
+            @Nullable Integer directMessagesTopicId,
+            @Nullable Boolean disableNotification,
+            @Nullable Boolean protectContent,
+            @Nullable Boolean allowPaidBroadcast,
+            @Nullable String messageEffectId,
+            @Nullable ReplyParameters replyParameters,
+            @Nullable Object replyMarkup
+    ) {
+        BodyInserters.FormInserter<String> inserter = BodyInserters.fromFormData("chat_id", String.valueOf(chatId))
+                                                                   .with("rich_message", toJson(richMessage));
+
+        if (businessConnectionId != null) {
+            inserter = inserter.with("business_connection_id", businessConnectionId);
+        }
+        if (messageThreadId != null) {
+            inserter = inserter.with("message_thread_id", String.valueOf(messageThreadId));
+        }
+        if (directMessagesTopicId != null) {
+            inserter = inserter.with("direct_messages_topic_id", String.valueOf(directMessagesTopicId));
+        }
+        if (disableNotification != null) {
+            inserter = inserter.with("disable_notification", String.valueOf(disableNotification));
+        }
+        if (protectContent != null) {
+            inserter = inserter.with("protect_content", String.valueOf(protectContent));
+        }
+        if (allowPaidBroadcast != null) {
+            inserter = inserter.with("allow_paid_broadcast", String.valueOf(allowPaidBroadcast));
+        }
+        if (messageEffectId != null) {
+            inserter = inserter.with("message_effect_id", messageEffectId);
+        }
+        if (replyParameters != null) {
+            inserter = inserter.with("reply_parameters", toJson(replyParameters));
+        }
+        if (replyMarkup != null) {
+            inserter = inserter.with("reply_markup", toJson(replyMarkup));
+        }
+
+        return webClient.post()
+                        .uri(endpoint + "/bot" + token, uriBuilder -> uriBuilder.pathSegment("sendRichMessage").build())
+                        .contentType(MediaType.MULTIPART_FORM_DATA)
+                        .body(inserter)
+                        .exchangeToMono(clientResponse -> extractResponse(clientResponse, new ParameterizedTypeReference<Response<Message>>() {
+                        }));
+    }
+
+    /**
+     * Use this method to stream a partial rich message to a user while the message is being generated.
+     * Note that the streamed draft is ephemeral and acts as a temporary 30-second preview - once the output
+     * is finalized, you must call {@link #sendRichMessage} with the complete message to persist it in the
+     * user's chat. Returns True on success.
+     *
+     * @see <a href="https://core.telegram.org/bots/api#sendrichmessagedraft">Telegram Bot API - sendRichMessageDraft</a>
+     */
+    public Mono<Response<Boolean>> sendRichMessageDraft(
+            long chatId,
+            @Nullable Integer messageThreadId,
+            int draftId,
+            InputRichMessage richMessage
+    ) {
+        BodyInserters.FormInserter<String> inserter = BodyInserters.fromFormData("chat_id", String.valueOf(chatId))
+                                                                   .with("draft_id", String.valueOf(draftId))
+                                                                   .with("rich_message", toJson(richMessage));
+
+        if (messageThreadId != null) {
+            inserter = inserter.with("message_thread_id", String.valueOf(messageThreadId));
+        }
+
+        return webClient.post()
+                        .uri(endpoint + "/bot" + token, uriBuilder -> uriBuilder.pathSegment("sendRichMessageDraft").build())
+                        .contentType(MediaType.MULTIPART_FORM_DATA)
+                        .body(inserter)
+                        .exchangeToMono(clientResponse -> extractResponse(clientResponse, new ParameterizedTypeReference<Response<Boolean>>() {
+                        }));
+    }
+
+    /**
      * Use this method to send answers to callback queries sent from inline keyboards.
      *
      * @see <a href="https://core.telegram.org/bots/api#answercallbackquery">Telegram Bot API - answerCallbackQuery</a>
