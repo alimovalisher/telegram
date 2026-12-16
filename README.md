@@ -27,7 +27,7 @@ graph LR
     Replier -- sends responses --> TG
 ```
 
-The `TelegramBotUpdatePoller` returns a reactive `Flux<Update>` stream. Your application processes updates and dispatches responses through `TelegramBotReplier`. For distributed architectures, use `ReadableReactiveChannel` and `WritableReactiveChannel` to decouple components via message queues (e.g., Pulsar). Channels are split into readable and writable interfaces following the principle of interface segregation. The Pulsar implementation wraps a standard Pulsar `Consumer` and `Producer`, returning raw `Message<T>` objects from `subscribe()` so callers control acknowledgment explicitly.
+The `TelegramBotUpdatePoller` returns a reactive `Flux<Update>` stream. Your application processes updates and dispatches responses through `TelegramBotReplier`. For distributed architectures, use `ReadableReactiveChannel` and `WritableReactiveChannel` to decouple components via message queues (e.g., Pulsar). Channels are split into readable and writable interfaces following the principle of interface segregation. The Pulsar implementation wraps a standard Pulsar `Consumer` and `Producer`, returning raw `Message<T>` objects from `subscribe()` so callers control acknowledgment explicitly. `subscribe()` stays open while the topic is idle and completes when the channel is closed; it receives messages only as fast as the subscriber requests them, doesn't block a thread while waiting, and emits on `Schedulers.boundedElastic()` unless the channel is given another `Scheduler`. Each channel owns the consumer or producer it wraps: `close()` closes it.
 
 ## Requirements
 
@@ -127,9 +127,11 @@ public class PulsarExample {
                 .subscriptionType(SubscriptionType.Shared)
                 .subscribe();
 
+        // The channel owns the consumer: readChannel.close() closes it, which completes subscribe()
         var readChannel = new PulsarReadableReactiveChannel<>(consumer);
 
-        // subscribe() returns Flux<Message<T>> — acknowledge explicitly
+        // subscribe() emits messages as they arrive and stays open while the topic is idle — acknowledge explicitly,
+        // or call readChannel.negativeAcknowledge(msg) to have Pulsar redeliver a message
         readChannel.subscribe()
                    .flatMap(msg -> {
                        System.out.println("Received: " + msg.getValue());
@@ -142,6 +144,7 @@ public class PulsarExample {
                 .topic("telegram-updates")
                 .create();
 
+        // The channel owns the producer: writeChannel.close() closes it
         var writeChannel = new PulsarWritableReactiveChannel<>(producer);
 
         writeChannel.publish("Hello from Pulsar!")
